@@ -1,0 +1,10 @@
+name: etl
+channels:
+  - defaults
+dependencies:
+  - python=3.12
+  - pandas
+  - pymongo
+  - matplotlib
+  - seaborn
+  - pip
