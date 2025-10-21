@@ -13,7 +13,7 @@ Avant de démarrer, modifier si nécessaire les identifiants dans `docker-compos
 
 ```yaml
 MONGO_INITDB_ROOT_USERNAME: admin
-MONGO_INITDB_ROOT_PASSWORD: admin
+MONGO_INITDB_ROOT_PASSWORD: xxxxx
 ```
 
 Ces identifiants seront utilisés par les scripts Python pour se connecter à la base.
