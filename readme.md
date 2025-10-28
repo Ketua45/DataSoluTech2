@@ -1,13 +1,3 @@
-Parfait 👍 Voici ton **README complet**, intégralement en **Markdown pur**, sans emoji, combinant toutes les sections que nous avons construites :
-
-* déploiement Docker,
-* sécurisation,
-* authentification et rôles,
-* schéma complet de la base de données.
-
----
-
-````markdown
 # README – Déploiement de l’environnement MongoDB avec Docker
 
 ## 1. Extraction de l’archive
