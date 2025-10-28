@@ -2,6 +2,8 @@
 # coding: utf-8
 
 from pymongo import MongoClient
+import os
+
 
 # Connexion initiale au serveur MongoDB (adresse réseau)
 client = MongoClient("mongodb://admin:admin@mongo:27017/admin?authSource=admin")
@@ -58,9 +60,9 @@ except Exception as e:
     print("createRole readerRole:", e)
 
 # ---- MOTS DE PASSE CODÉS (changer avant usage réel) ----
-admin_mdp = "admin"       # mot de passe pour adminUser/adminUserMed
-editeur_mdp = "editeur"   # mot de passe pour editorUser
-lecteur_mdp = "lecteur"   # mot de passe pour readerUser
+admin_mdp = os.getenv("ADMIN_MDP", "").strip()       # mot de passe pour adminUser/adminUserMed
+editeur_mdp = os.getenv("EDITEUR_MDP", "").strip()   # mot de passe pour editorUser
+lecteur_mdp = os.getenv("LECTEUR_MDP", "").strip()   # mot de passe pour readerUser
 
 # Création des users sur la base donnees_medicales (et admin)
 try:

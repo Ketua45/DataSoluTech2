@@ -1,64 +1,119 @@
 #!/usr/bin/env python
 # coding: utf-8
 
+import os
 import pandas as pd
 from pymongo import MongoClient
 
+# --- Fonction : conversion de colonnes en dates ---
+def convertir_colonnes_dates(df, colonnes, format="%Y-%m-%d"):
+    """
+    Convertit une ou plusieurs colonnes d'un DataFrame en format datetime.
+    """
+    for col in colonnes:
+        if col in df.columns:
+            df[col] = pd.to_datetime(df[col], format=format, errors='coerce')
+        else:
+            print(f"Colonne '{col}' introuvable dans le DataFrame.")
+    return df
+
+
+# --- Fonction : test de connexion MongoDB ---
+def tester_connexion_mongo(client):
+    """
+    Teste la connexion à MongoDB et affiche le statut du serveur.
+    
+    Paramètre
+    ---------
+    client : MongoClient
+        Instance du client MongoDB connecté à la base.
+    
+    Retour
+    ------
+    bool
+        True si la connexion réussit, False sinon.
+    """
+    try:
+        info = client.admin.command("ping")
+        print("Connexion MongoDB réussie :", info)
+        status = client.admin.command("serverStatus")
+        print("Uptime (sec):", status.get("uptime", "?"))
+        return True
+    except Exception as e:
+        print("Erreur de connexion MongoDB :", e)
+        return False
+
+# --- Fonction : normalisation des noms de colonnes ---
+def normage_nom_colonne(df):
+    """
+    Nettoie et normalise les noms de colonnes d'un DataFrame :
+    - supprime les espaces avant/après
+    - remplace les espaces internes par des underscores
+    - supprime les caractères spéciaux
+    - met tout en minuscules
+    """
+    df.columns = (
+        df.columns
+          .str.strip()
+          .str.replace(' ', '_')
+          .str.replace('[^0-9a-zA-Z_]', '', regex=True)
+          .str.lower()
+    )
+    return df
+
+
 # --- Chargement CSV ---
-# Remplacez ce chemin par le chemin réel de votre fichier CSV
-csv_path = "/data/healthcare_dataset_clean.csv"
+csv_path = "Projet5_DataSoluTech/healthcare_dataset_clean.csv"
 data_medicales = pd.read_csv(csv_path)
 
 # Nettoyage / ajustements
 data_medicales = data_medicales.rename(columns={"Unnamed: 0": "patient_id"})
 data_medicales['patient_id'] = data_medicales['patient_id'] + 1
 
-# Conversion des dates (adapte le format si nécessaire)
-data_medicales["Date of Admission"] = pd.to_datetime(data_medicales["Date of Admission"], format="%Y-%m-%d", errors='coerce')
-data_medicales["Discharge Date"] = pd.to_datetime(data_medicales["Discharge Date"], format="%Y-%m-%d", errors='coerce')
-
-# Normalisation des noms de colonnes
-data_medicales.columns = (
-    data_medicales.columns.str.strip()
-              .str.replace(' ', '_')
-              .str.replace('[^0-9a-zA-Z_]', '', regex=True)
-              .str.lower()
+# Conversion des dates via la fonction
+data_medicales = convertir_colonnes_dates(
+    data_medicales,
+    ["Date of Admission", "Discharge Date"]
 )
 
-# --- Paramètres MongoDB (mot de passe codé) ---
-# Remplacez admin/adminpass et host si besoin
-mongo_host = "mongo"  # ou "localhost" / IP
+
+
+# Normalisation des noms de colonnes
+
+normage_nom_colonne(data_medicales)
+#data_medicales.columns = (
+#    data_medicales.columns.str.strip()
+#              .str.replace(' ', '_')
+#              .str.replace('[^0-9a-zA-Z_]', '', regex=True)
+#              .str.lower()
+#)
+
+# --- Paramètres MongoDB ---
+mongo_host = "mongo"
 mongo_port = 27017
 mongo_user = "admin"
-mongo_pass = "adminpass"  # MOT DE PASSE DANS LE CODE (changer)
+mongo_pass = "admin"
 auth_db = "admin"
 
-mongo_url = "mongodb://admin:admin@mongo:27017/admin?authSource=admin"
+mongo_url = f"mongodb://{mongo_user}:{mongo_pass}@{mongo_host}:{mongo_port}/{auth_db}?authSource={auth_db}"
 client = MongoClient(mongo_url)
 
+# Test de connexion via la fonction
+if not tester_connexion_mongo(client):
+    print("Arrêt du script : connexion MongoDB échouée.")
+    exit(1)
+
+# --- Insertion dans MongoDB ---
 nom_base = "donnees_medicales"
 nom_collection = "patients"
-
-# Connexion
-client = MongoClient(mongo_url)
-try:
-    info = client.admin.command("ping")
-    print("Connexion réussie :", info)
-except Exception as e:
-    print("Erreur de connexion :", e)
-
-status = client.admin.command("serverStatus")
-print("Uptime (sec):", status["uptime"])
-
 coll = client[nom_base][nom_collection]
 
-# Conversion DataFrame -> liste de records et insertion
 records = data_medicales.to_dict(orient="records")
 
 if records:
     try:
         coll.insert_many(records, ordered=False)
-        print(f"Insérés: {len(records)} documents.")
+        print(f"{len(records)} documents insérés dans '{nom_collection}'.")
     except Exception as e:
         print("Erreur insert_many:", e)
 else:
@@ -66,23 +121,23 @@ else:
 
 # --- Vérifications rapides de la base ---
 db = client[nom_base]
-print("Collections de la base :", db.list_collection_names())
+print("\nCollections de la base :", db.list_collection_names())
 
 for coll_name in db.list_collection_names():
     try:
         stats = db.command("collStats", coll_name)
-        print(f"Collection {coll_name}: {stats.get('count', '?')} documents, {stats.get('size', '?')} octets")
+        print(f" - {coll_name}: {stats.get('count', '?')} documents, {stats.get('size', '?')} octets")
     except Exception as e:
         print("Erreur collStats pour", coll_name, ":", e)
 
 # Quelques requêtes exemples
 try:
-    print("Exemple find_one (Cancer):", coll.find_one({"medical_condition": "Cancer"}))
+    print("\nExemple find_one (Cancer):", coll.find_one({"medical_condition": "Cancer"}))
     print("Exemple find_one (Diabetes & B-):", coll.find_one({"medical_condition": "Diabetes", "blood_type": "B-"}, {"_id": 0}))
 except Exception as e:
     print("Erreur lors des requêtes d'exemple:", e)
 
-# Analyse rapide de doublons (par champ 'id' s'il existe)
+# --- Analyse des doublons ---
 recherche_doublons_id = [
     {"$match": {"id": {"$exists": True, "$nin": [None, ""]}}},
     {"$group": {"_id": "$id", "count": {"$sum": 1}}},
@@ -92,7 +147,7 @@ recherche_doublons_id = [
 
 try:
     doublons = list(coll.aggregate(recherche_doublons_id))
-    print("=== Analyse des doublons ===")
+    print("\n=== Analyse des doublons ===")
     if not doublons:
         print("Aucun doublon trouvé.")
     else:
@@ -102,7 +157,7 @@ try:
 except Exception as e:
     print("Erreur analyse doublons:", e)
 
-# Étude champs / valeurs nulles / types (mêmes pipelines que précédemment)
+# --- Étude des champs ---
 etudes_champs = [
     {"$project": {"fields": {"$objectToArray": "$$ROOT"}}},
     {"$unwind": "$fields"},
@@ -118,6 +173,7 @@ try:
 except Exception as e:
     print("Erreur etudes_champs:", e)
 
+# --- Valeurs nulles ---
 check_valeurs_nulles = [
     {"$project": {"fields": {"$objectToArray": "$$ROOT"}}},
     {"$unwind": "$fields"},
@@ -134,6 +190,7 @@ try:
 except Exception as e:
     print("Erreur check_valeurs_nulles:", e)
 
+# --- Types de champs ---
 type_champs = [
     {"$limit": 10000},
     {"$project": {
