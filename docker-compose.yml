@@ -6,7 +6,7 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: admin
-      # (facultatif) MONGO_INITDB_DATABASE: donnees_medicales
+      
     ports:
       - "27017:27017"
     volumes:
@@ -18,9 +18,8 @@ services:
     container_name: etl
     depends_on:
       - mongo
-    # Pas besoin d'ENV: tes scripts ont les mdp/hôte en dur
     volumes:
-      - ./data:/data                # Pour accéder au CSV dans le conteneur
+      - ./data:/data                
     command: ["python", "/app/conversion_mongodb.py"]
 
 volumes:
